@@ -19,6 +19,7 @@ function UnitAdjustments({ post, update }) {
   const [removeRule, setRemoveRule] = useState("");
   const [model, setModel] = useState(0);
   const [role, setRole] = useState("");
+  const [freeRole, setFreeRole] = useState("");
   const unit = post.units.find((u) => u.uniqueId === id);
   if (!unit) return null;
   // A group of henchmen: pause, capture and removal concern one model.
@@ -47,6 +48,7 @@ function UnitAdjustments({ post, update }) {
             setId(e.target.value);
             setModel(0);
             setRole("");
+            setFreeRole("");
           }}
         >
           {post.units.map((u) => (
@@ -264,6 +266,36 @@ function UnitAdjustments({ post, update }) {
             }}
           >
             Usuń model #{m + 1} z grupy
+          </button>
+        </>
+      )}
+      {R.unclearRoles(unit) && (
+        <>
+          <p className="campaign-muted">
+            Grupa ma więcej ról ({roles.join(", ").toLowerCase()}) niż żyjących modeli. Jeśli chorąży lub sygnalista
+            poległ, zdejmij jego rolę, żeby można było zrekrutować nowego.
+          </p>
+          <label>
+            Rola poległego
+            <select value={freeRole} onChange={(e) => setFreeRole(e.target.value)}>
+              <option value="">Wybierz</option>
+              {[...new Set(roles)].map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="button button-secondary"
+            disabled={!freeRole}
+            onClick={() => {
+              update((p) => {
+                R.releaseRole(p.units.find((x) => x.uniqueId === id), freeRole);
+                R.log(p, "adjustment", `${R.label(unit)}: zdjęto rolę (${freeRole.toLowerCase()}). ${note}`);
+              });
+              setFreeRole("");
+            }}
+          >
+            Zdejmij rolę
           </button>
         </>
       )}

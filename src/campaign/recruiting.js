@@ -232,10 +232,13 @@ export function commandRoleProblem(post, u, role) {
   if (!["Chorąży", "Sygnalista"].includes(role)) return "Nieznana rola.";
   if (!canCommand(u)) return "Ten model nie może zostać chorążym ani sygnalistą.";
   if (R.modelCount(u) !== 1) return "Awansować można jeden model.";
-  const taken = post.units.some(
-    (x) => livingCount(x) > 0 && R.commandRoles(x).includes(role),
-  );
-  if (taken) return `Kompania ma już ${role === "Chorąży" ? "chorążego" : "sygnalistę"}.`;
+  const holder = post.units.find((x) => livingCount(x) > 0 && R.heldRoles(x).includes(role));
+  if (holder) {
+    const who = role === "Chorąży" ? "chorążego" : "sygnalistę";
+    return R.unclearRoles(holder)
+      ? `Kompania ma już ${who} (${R.label(holder)}). Jeśli poległ, zdejmij mu rolę w „Korekty postaci”.`
+      : `Kompania ma już ${who}.`;
+  }
   return null;
 }
 

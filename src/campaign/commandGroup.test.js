@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import * as R from "./rules";
 import Recruitment from "./Recruitment";
-import { legacyJoins, undoLegacyJoin } from "./recruiting";
+import { commandRoleProblem, legacyJoins, undoLegacyJoin } from "./recruiting";
 
 const army = { name: "Kompania testowa", maxModels: 15, heroes: {
   Zelota: { type: "Stronnik", cost: 20, number: 99, rules: ["Chorążowie & sygnaliści"] },
@@ -96,4 +96,42 @@ test("a recruit joined before joins were recorded is undone from the journal", (
   expect(g.selectedNumber).toBe(1);
   expect(g.campaignModelStatus).toEqual([{}]);
   expect(legacyJoins(p)).toEqual([]);
+});
+
+test("a fallen banner bearer frees the role for a new recruit", () => {
+  const recruit = zelota([], { rules: ["Chorążowie & sygnaliści"] });
+  // Model #1 is the banner bearer, model #2 the musician.
+  const group = zelota(["Chorąży", "Sygnalista"], {
+    rules: ["Chorążowie & sygnaliści"],
+    campaignModelStatus: [{ dead: true }, {}],
+  });
+  expect(R.heldRoles(group)).toEqual(["Sygnalista"]);
+  expect(R.joiningRole(group)).toBe("Chorąży");
+  expect(commandRoleProblem({ units: [group] }, recruit, "Chorąży")).toBeNull();
+  expect(commandRoleProblem({ units: [group] }, recruit, "Sygnalista")).toMatch(/ma już sygnalistę/);
+  // Closing the sequence drops the dead model's role with him.
+  expect(R.withoutDeadRoles(group)).toEqual(["Sygnalista"]);
+  // A lone banner bearer who died blocks nothing.
+  const alone = zelota(["Chorąży"], { campaignModelStatus: [{ dead: true }] });
+  expect(commandRoleProblem({ units: [alone] }, recruit, "Chorąży")).toBeNull();
+});
+
+test("an older roster with both roles on one survivor can release the fallen one", () => {
+  const recruit = zelota([], { rules: ["Chorążowie & sygnaliści"] });
+  const survivor = zelota(["Chorąży", "Sygnalista"], { selectedNumber: 1, campaignModelStatus: [{}] });
+  expect(R.unclearRoles(survivor)).toBe(true);
+  expect(commandRoleProblem({ units: [survivor] }, recruit, "Chorąży")).toMatch(/Korekty postaci/);
+  R.releaseRole(survivor, "Chorąży");
+  expect(survivor.optionalEquipment).toEqual(["Sygnalista"]);
+  expect(commandRoleProblem({ units: [survivor] }, recruit, "Chorąży")).toBeNull();
+});
+
+test("merging a new banner bearer into the musician's group keeps only living roles", () => {
+  const group = zelota(["Chorąży", "Sygnalista"], { campaignModelStatus: [{ dead: true }, {}] });
+  const banner = zelota(["Chorąży"], { uniqueId: "new" });
+  expect(R.mergeProblem(group, banner)).toBeNull();
+  const post = { units: [group, banner], journal: [], injuries: {} };
+  R.mergeGroups(post, group.uniqueId, banner.uniqueId);
+  expect(group.optionalEquipment).toEqual(["Sygnalista", "Chorąży"]);
+  expect(group.selectedNumber).toBe(2);
 });

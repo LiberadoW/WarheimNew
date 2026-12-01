@@ -1007,10 +1007,46 @@ export const applyInjury = (post, task, result, detail = {}) => {
 // only the musician may join, and the other way round; each costs +20 zk.
 export const COMMAND_ROLES = ["Chorąży", "Sygnalista"];
 export const commandRoles = (u) => (u.optionalEquipment || []).filter((n) => COMMAND_ROLES.includes(n));
+// Model i of a command group holds its i-th role (recruiting, joining and
+// merging keep that order), so a dead model's role is free again. When the
+// roles don't match the models (older rosters) nobody can tell which one
+// fell: the roles count while anyone in the group lives.
+const isDeadModel = (u, i) => !!u.campaignModelStatus?.[i]?.dead;
+export const heldRoles = (u) => {
+  const roles = commandRoles(u);
+  const n = modelCount(u);
+  if (roles.length === n) return roles.filter((_, i) => !isDeadModel(u, i));
+  return Array.from({ length: n }, (_, i) => i).some((i) => !isDeadModel(u, i)) ? roles : [];
+};
+// Roles held by models that are not certainly alive: an older roster where
+// the roles outnumber the living models.
+export const unclearRoles = (u) => {
+  const roles = commandRoles(u);
+  const alive = Array.from({ length: modelCount(u) }, (_, i) => i).filter((i) => !isDeadModel(u, i)).length;
+  return roles.length !== modelCount(u) && roles.length > alive && alive > 0;
+};
+// The equipment list without the roles of dead models.
+export const withoutDeadRoles = (u) => {
+  const roles = commandRoles(u);
+  if (roles.length !== modelCount(u)) return u.optionalEquipment;
+  let r = -1;
+  return (u.optionalEquipment || []).filter((n) => {
+    if (!COMMAND_ROLES.includes(n)) return true;
+    r += 1;
+    return !isDeadModel(u, r);
+  });
+};
+// Manual correction: the banner bearer or musician is gone, the role is free.
+export const releaseRole = (u, role) => {
+  const i = (u.optionalEquipment || []).lastIndexOf(role);
+  if (i < 0) throw Error("Ta grupa nie ma tej roli.");
+  u.optionalEquipment = u.optionalEquipment.filter((_, j) => j !== i);
+  u.totalCost = groupTotalCost(u);
+};
 // The role a model joining this group takes: null for an ordinary group,
 // "full" when both roles are there already.
 export const joiningRole = (u) => {
-  const roles = commandRoles(u);
+  const roles = heldRoles(u);
   if (!roles.length) return null;
   if (roles.length >= 2) return "full";
   return roles[0] === "Chorąży" ? "Sygnalista" : "Chorąży";
@@ -1064,8 +1100,8 @@ export const mergeProblem = (a, b) => {
       JSON.stringify([...(b.rules || [])].sort())
   )
     return "Grupy mają różne rozwinięcia.";
-  const ra = commandRoles(a),
-    rb = commandRoles(b);
+  const ra = heldRoles(a),
+    rb = heldRoles(b);
   if (ra.length || rb.length) {
     // Only the banner bearer and the musician make one group.
     if (ra.length !== 1 || rb.length !== 1 || ra[0] === rb[0])
@@ -1159,12 +1195,13 @@ export const mergeGroups = (post, targetId, sourceId) => {
       s: x.campaignModelStatus?.[i] || {},
       ab: !!x.battleAbsentModels?.[i],
     }));
+  // Read before the statuses change: only living models keep their roles.
+  const roles = [...heldRoles(a), ...heldRoles(b)];
   const all = [...join(a), ...join(b)];
   a.campaignModelStatus = all.map((m) => m.s);
   a.battleOutOfActionModels = all.map(() => false);
   a.battleAbsentModels = all.map((m) => m.ab);
   a.selectedNumber = all.length;
-  const roles = [...commandRoles(a), ...commandRoles(b)];
   if (roles.length) {
     a.optionalEquipment = [...(a.optionalEquipment || []).filter((n) => !COMMAND_ROLES.includes(n)), ...roles];
     a.number = 2;
@@ -1468,6 +1505,8 @@ const finalizeBattle = (battle, notes) => {
       ...(u.campaignModelStatus?.[i] || {}),
     })).filter((s) => !s.dead);
     if (!statuses.length) return [];
+    // A fallen banner bearer or musician takes the role with him.
+    u.optionalEquipment = withoutDeadRoles(u);
     u.selectedNumber = statuses.length;
     u.totalCost = groupTotalCost(u, statuses.length);
     u.campaignModelStatus = statuses.map(({ i, ...s }) => ({
