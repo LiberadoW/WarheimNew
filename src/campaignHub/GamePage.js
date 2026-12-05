@@ -562,18 +562,16 @@ export const GameScreen = ({
       <Link to={`/campaigns/${id}`} className="hub-back">
         <i className="fa-solid fa-arrow-left" aria-hidden="true"></i> {campaign.name}
       </Link>
-      <div className="game-head">
-        <h2 className="hub-title">
-          {sides[0]?.name} <span className="hub-muted">vs</span> {sides[1]?.name}
-        </h2>
-        <div className="game-round">
-          <Stepper
-            label="Runda"
-            value={round}
-            disabled={!canEdit}
-            onChange={(d) => run(() => setPlayRound(id, gameId, round + d))}
-          />
-        </div>
+      <h2 className="hub-title">
+        {sides[0]?.name} <span className="hub-muted">vs</span> {sides[1]?.name}
+      </h2>
+      <div className="game-round">
+        <Stepper
+          label="Runda"
+          value={round}
+          disabled={!canEdit}
+          onChange={(d) => run(() => setPlayRound(id, gameId, round + d))}
+        />
       </div>
       {(error || loadError) && <p className="hub-error" role="alert">{error || loadError}</p>}
       {notice && <p className="hub-notice" role="status">{notice}</p>}
