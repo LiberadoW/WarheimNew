@@ -134,8 +134,12 @@
   justify-content: space-between;
   gap: 4px 16px;
   padding: 12px 14px;
-  color: var(--text);
   text-decoration: none;
+}
+
+.hub-list-link,
+.hub-list-link:visited {
+  color: var(--text);
 }
 
 .hub-list-link:hover {
