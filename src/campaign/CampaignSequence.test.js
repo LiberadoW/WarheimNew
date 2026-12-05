@@ -144,16 +144,30 @@ test("all heroes wounded: zero exploration dice can finish without a fabricated 
   completeRemaining(); await waitFor(()=>expect(state.draft.campaignNotes.campaign.history).toHaveLength(1));
 });
 
-test("a generated availability roll survives a real persisted draft reload and cannot reroll", () => {
+test("recruitment, trade and mercenaries run in order and share a persisted availability roll", () => {
   const {state,resume} = setup(); experienceToExploration();
   dice("Eksploracja",[4]); click("Zatwierdź eksplorację i dalej");
-  click("Bez sprzedaży łupów, dalej"); click("Dalej: Handel i dostępność");
-  // The pool is created automatically when trading starts.
+  click("Bez sprzedaży łupów, dalej");
+  expect(screen.getByRole("heading", { name: "Doświadczeni stronnicy", exact: true })).toBeTruthy();
+  click("Dalej: Rekrutacja");
+  expect(screen.getByLabelText("Model bandy")).toBeTruthy();
+  expect(screen.queryByLabelText("Najemne Ostrze")).toBeNull();
+  expect(screen.queryByRole("region", { name: "Sklep kampanii" })).toBeNull();
   const group=screen.getByRole("group",{name:"Dostępność: Herszt · 2K6"});
   click("Rzuć",within(group)); const result=post(state).availability[0].dice;
   resume();
-  const restored=within(screen.getByRole("group",{name:"Dostępność: Herszt · 2K6"}));
-  expect(button("Wynik zapisany",restored).disabled).toBe(true);
+  expect(button("Wynik zapisany",within(screen.getByRole("group",{name:"Dostępność: Herszt · 2K6"}))).disabled).toBe(true);
+  click("Dalej: Handel i dostępność");
+  expect(screen.getByRole("region", { name: "Sklep kampanii" })).toBeTruthy();
+  expect(post(state).availability[0].dice).toEqual(result);
+  click("Dalej: Postacie Dramatu");
+  click("Dalej: Najemne Ostrza");
+  expect(screen.getByLabelText("Najemne Ostrze")).toBeTruthy();
+  expect(screen.queryByLabelText("Model bandy")).toBeNull();
+  expect(post(state).availability[0].dice).toEqual(result);
+  change("Etap kampanii", "9");
+  expect(screen.getByLabelText("Model bandy")).toBeTruthy();
+  expect(screen.queryByLabelText("Najemne Ostrze")).toBeNull();
   expect(post(state).availability[0].dice).toEqual(result);
 });
 

@@ -245,21 +245,35 @@ function JoinedRecruits({ post, update }) {
   );
 }
 
+function RecruitAvailability({ post, update }) {
+  return (
+    <section className="campaign-recruit-pool" aria-label="Pula dostępności dla rekrutów">
+      <h3>Pula dostępności</h3>
+      <p className="campaign-muted">Potrzebna tylko dla rzadkich rekrutów.</p>
+      <AvailabilityPool post={post} update={update} compact />
+    </section>
+  );
+}
+
 export default function Recruitment(props) {
   return (
     <div className="campaign-recruitment-sections">
-      <section className="campaign-recruit-pool" aria-label="Pula dostępności dla rekrutów">
-        <h3>Pula dostępności</h3>
-        <p className="campaign-muted">Potrzebna tylko dla rzadkich rekrutów.</p>
-        <AvailabilityPool post={props.post} update={props.update} compact />
-      </section>
+      <RecruitAvailability post={props.post} update={props.update} />
       <section className="campaign-card" aria-label="Rekrutacja modeli bandy">
         <h3>Modele bandy</h3>
         <RecruitmentForm {...props} mercenary={false} />
-        <JoinedRecruits {...props} />
+        <JoinedRecruits post={props.post} update={props.update} />
       </section>
+    </div>
+  );
+}
+
+export function MercenaryRecruitment(props) {
+  return (
+    <div className="campaign-recruitment-sections">
+      <RecruitAvailability post={props.post} update={props.update} />
       <section className="campaign-card" aria-label="Rekrutacja Najemnych Ostrzy">
-        <h3>Najemne Ostrza</h3>
+        <h3>Zatrudnij Najemne Ostrze</h3>
         <RecruitmentForm {...props} mercenary />
       </section>
     </div>
