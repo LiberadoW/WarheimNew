@@ -636,12 +636,17 @@
 }
 
 /* Game screen */
-.game-head {
+.game-round {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  align-self: flex-end;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  padding: 6px 10px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
 }
 
 .game-stepper {
