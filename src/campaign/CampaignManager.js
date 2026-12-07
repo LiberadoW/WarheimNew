@@ -8,7 +8,7 @@ import Inventory from "./Inventory";
 import { companyChoices } from "./company";
 import PreBattle, { oldWoundUnits } from "./PreBattle";
 import ImmortalRecruits from "./ImmortalRecruits";
-import Recruitment from "./Recruitment";
+import Recruitment, { MercenaryRecruitment } from "./Recruitment";
 import CampaignPoints, { applyCampaignPoints } from "./CampaignPoints";
 import LootSale, { applyLootSale, lootQuote } from "./LootSale";
 import Exploration, { applyExploration, explorationState } from "./Exploration";
@@ -47,6 +47,14 @@ import "./Campaign.css";
 // The rulebook scenario tables are large; load them only on the battle form.
 const ScenarioField = lazy(() => import("./ScenarioField"));
 
+const TRADE_STAGE = 7;
+const RECRUITMENT_STAGE = 9;
+const MERCENARY_STAGE = 12;
+// Stage IDs are persisted in sequence drafts. Keep them stable when steps move.
+const STAGE_ORDER = [0, 1, 2, 3, 4, 5, 6, RECRUITMENT_STAGE, TRADE_STAGE, 8, MERCENARY_STAGE, 10, 11];
+const stagePosition = (stage) => STAGE_ORDER.indexOf(stage);
+const nextStage = (stage) => STAGE_ORDER[stagePosition(stage) + 1];
+
 const STEPS = [
   "Potyczka",
   "Poważne rany",
@@ -60,6 +68,7 @@ const STEPS = [
   "Rekrutacja",
   "Podział ekwipunku",
   "Podsumowanie",
+  "Najemne Ostrza",
 ];
 const LEADS = [
   "Zapisuj przebieg na bieżąco, a po grze uzupełnij dane potyczki.",
@@ -71,9 +80,10 @@ const LEADS = [
   "Opcjonalne: rekruci z PD dołączający do istniejących grup stronników.",
   "Pula dostępności i zakup rzadkiego ekwipunku.",
   "Opcjonalne: wynajęcie Postaci Dramatu i ich żołd.",
-  "Nowi drużynnicy, Najemne Ostrza, rzemiosło i grupy stronników.",
-  "Opcjonalne: przydziel przedmioty ze skarbca albo odłóż je do niego.",
+  "Zrekrutuj modele bandy lub uzupełnij istniejące grupy stronników.",
+  "Opcjonalne: rzemiosło, przydzielanie przedmiotów i odkładanie ich do skarbca.",
   "Sprawdź wynik i zapisz rozliczenie.",
+  "Rozlicz żołd Najemnych Ostrzy lub zatrudnij nowych najemników.",
 ];
 const PAGES = {
   1: [409, 410],
@@ -87,6 +97,7 @@ const PAGES = {
   9: [426],
   10: [426],
   11: [408],
+  [MERCENARY_STAGE]: [426],
 };
 const RESULTS = { win: "Zwycięstwo", loss: "Porażka", draw: "Remis" };
 // From here on every step is optional: the player may skip to the summary.
@@ -190,7 +201,9 @@ const pendingAction = (stage, battle, post, notes, army) => {
 // Why the sequence cannot leave a step yet, or "" when it can.
 const blocker = (stage, battle, post, notes, army) => {
   // A rolled price the company can pay must be bought (trading steps).
-  const obligation = stage >= 7 ? purchaseObligations(post, army.name)[0] : null;
+  const obligation = stagePosition(stage) >= stagePosition(TRADE_STAGE)
+    ? purchaseObligations(post, army.name)[0]
+    : null;
   if (obligation)
     return `Najpierw kup ${obligationText(obligation)}. W handlu wybierz „Przejdź do zakupu”.`;
   // Zaraza found after the injuries step (a sequence started earlier).
@@ -243,16 +256,16 @@ const blocker = (stage, battle, post, notes, army) => {
       : lootQuote(battle, post).syncProblem
         ? lootQuote(battle, post).syncProblem
       : "Zatwierdź sprzedaż lub pozostawienie łupów.";
-  if (stage === 7 && post.effects?.strigosTheftPending)
+  if (stage === TRADE_STAGE && post.effects?.strigosTheftPending)
     return "Zakończ handel z taborytami i rozstrzygnij kradzież.";
   if (
     stage === 8 &&
     dramaWageUnits(post).some((u) => !post.dramaWages?.[u.uniqueId])
   )
     return "Rozlicz żołd Postaci Dramatu.";
-  if (stage === 9 && post.craftQuote && !post.craftQuote.used)
+  if (stage === 10 && post.craftQuote && !post.craftQuote.used)
     return "Rozstrzygnij rozpoczętą próbę rzemiosła.";
-  if (stage === 9 && wageUnits(post).some((u) => !post.wages?.[u.uniqueId]))
+  if (stage === MERCENARY_STAGE && wageUnits(post).some((u) => !post.wages?.[u.uniqueId]))
     return "Wypłać żołd albo odpraw Najemne Ostrza.";
   return "";
 };
@@ -614,12 +627,12 @@ export default function CampaignManager({
       return { battle: { ...b, post: p }, [action ? "notice" : "error"]: reason };
     if (b.stage === 1 && p.dissolved)
       return { battle: { ...b, post: p, stage: 11 } };
-    // Trading opens with the availability pool already drawn up (s. 426).
+    // Recruitment and trade share one pool, drawn before any new models join.
     if (b.stage === 6 && !p.availability) {
       p = p === b.post ? R.clone(p) : p;
       R.createAvailabilityPool(p);
     }
-    return { battle: { ...b, post: p, stage: Math.min(11, b.stage + 1) } };
+    return { battle: { ...b, post: p, stage: nextStage(b.stage) } };
   };
   const [notice, setNotice] = useState("");
   // Moves forward to `target`, confirming only the current step; a later
@@ -630,12 +643,12 @@ export default function CampaignManager({
     try {
       let b = battle;
       let first = true;
-      while (b.stage < target) {
+      while (stagePosition(b.stage) < stagePosition(target)) {
         const r = stepOnce(b, first);
         first = false;
         b = r.battle;
         if (r.error || r.notice) {
-          const stopped = target > b.stage + 1 && b.stage !== battle.stage;
+          const stopped = stagePosition(target) > stagePosition(b.stage) + 1 && b.stage !== battle.stage;
           if (r.error)
             setError(stopped ? `${STEPS[b.stage]}: ${r.error}` : r.error);
           else setNotice(r.notice);
@@ -647,7 +660,7 @@ export default function CampaignManager({
       setError(e.message);
     }
   };
-  const next = () => goTo((battle.stage || 0) + 1);
+  const next = () => goTo(nextStage(battle.stage || 0));
   const finish = async () => {
     setSaving(true);
     setError("");
@@ -686,6 +699,7 @@ export default function CampaignManager({
     }
   };
   const phase = battle?.stage || 0;
+  const position = stagePosition(phase);
   const fromCampaign = !!battle?.campaignGame?.gameId;
   // One line in the band's battle log, at the current round.
   const addLog = (text) =>
@@ -830,29 +844,29 @@ export default function CampaignManager({
               <h2>{phase ? STEPS[phase] : "Przebieg potyczki"}</h2>
               <label className="campaign-step-picker">
                 <span>
-                  Krok {phase + 1}/{STEPS.length}
+                  Krok {position + 1}/{STAGE_ORDER.length}
                 </span>
                 <select
                   aria-label="Etap kampanii"
                   value={phase}
                   onChange={(e) => {
                     const stage = Number(e.target.value);
-                    if (stage < phase && !(stage === 0 && post)) {
+                    if (stagePosition(stage) < position && !(stage === 0 && post)) {
                       setError("");
                       setNotice("");
                       setBattle({ ...battle, stage });
                     }
-                    else if (stage > phase) goTo(stage);
+                    else if (stagePosition(stage) > position) goTo(stage);
                   }}
                 >
-                  {STEPS.map((s, i) => (
+                  {STAGE_ORDER.map((stage, i) => (
                     <option
-                      key={s}
-                      value={i}
+                      key={stage}
+                      value={stage}
                       disabled={(i === 0 && !!post) || (!post && i > 1)}
                     >
-                      {i < phase ? "✓ " : ""}
-                      {i}. {s}
+                      {i < position ? "✓ " : ""}
+                      {i}. {STEPS[stage]}
                     </option>
                   ))}
                 </select>
@@ -862,14 +876,14 @@ export default function CampaignManager({
               className="campaign-progress"
               role="progressbar"
               aria-valuemin={1}
-              aria-valuemax={STEPS.length}
-              aria-valuenow={phase + 1}
-              aria-label={`Postęp sekwencji: etap ${phase + 1} z ${STEPS.length}`}
+              aria-valuemax={STAGE_ORDER.length}
+              aria-valuenow={position + 1}
+              aria-label={`Postęp sekwencji: etap ${position + 1} z ${STAGE_ORDER.length}`}
             >
-              {STEPS.map((s, i) => (
+              {STAGE_ORDER.map((stage, i) => (
                 <span
-                  key={s}
-                  className={i < phase ? "done" : i === phase ? "current" : ""}
+                  key={stage}
+                  className={i < position ? "done" : i === position ? "current" : ""}
                 />
               ))}
             </div>
@@ -1157,7 +1171,7 @@ export default function CampaignManager({
             </>
           ) : (
             <>
-              {phase >= 1 && phase < 11 && plagueDeathsWithoutStash(post).length > 0 && (
+              {phase > 0 && phase !== 11 && plagueDeathsWithoutStash(post).length > 0 && (
                 <div className="campaign-bulk" role="status">
                   <span>
                     Ekwipunek zmarłych na zarazę nie trafił do skarbca:{" "}
@@ -1316,36 +1330,32 @@ export default function CampaignManager({
                   <RecruitBudget post={post} update={update} />
                 </section>
               )}
-              {phase === 7 && merchantVisits(battle) && <MerchantCard post={post} update={update} />}
-              {phase === 7 && <Trade post={post} update={update} army={army} />}
+              {phase === TRADE_STAGE && merchantVisits(battle) && <MerchantCard post={post} update={update} />}
+              {phase === TRADE_STAGE && <Trade post={post} update={update} army={army} />}
               {phase === 8 && <Drama post={post} update={update} army={army} />}
-              {phase === 9 && (
+              {phase === MERCENARY_STAGE && (
                 <>
                   <Wages post={post} update={update} />
+                  <MercenaryRecruitment post={post} update={update} army={army} />
+                </>
+              )}
+              {phase === RECRUITMENT_STAGE && (
+                <>
                   <ImmortalRecruits post={post} update={update} army={army} />
                   <Recruitment post={post} update={update} army={army} />
-                  {post.effects?.strigosDiscount || post.tradeClosed ? (
-                    <p className="campaign-source">
-                      Handel w tej sekwencji odbył się z taborytami Strigosu i
-                      został zamknięty w kroku 7.
-                    </p>
-                  ) : (
-                    <details className="campaign-card">
-                      <summary>Kup ekwipunek powszechny (nowi rekruci)</summary>
-                      <Trade post={post} update={update} army={army} commonOnly />
-                    </details>
-                  )}
                   {post.units.some((u) => R.isGroup(u) && R.groupSize(u) > 0) && (
                     <details className="campaign-card">
                       <summary>Podziel lub połącz grupy stronników</summary>
                       <GroupManager post={post} update={update} />
                     </details>
                   )}
-                  <Crafting post={post} update={update} />
                 </>
               )}
               {phase === 10 && (
-                <Inventory post={post} update={update} army={army} />
+                <>
+                  <Inventory post={post} update={update} army={army} />
+                  <Crafting post={post} update={update} army={army} />
+                </>
               )}
               {phase === 11 && (
                 <>
@@ -1460,7 +1470,7 @@ export default function CampaignManager({
               {fromGame ? "Anuluj sekwencję" : "Anuluj potyczkę"}
             </button>
             <div className="campaign-footer-main">
-              {phase >= FIRST_OPTIONAL && phase < 10 && (
+              {position >= FIRST_OPTIONAL && phase !== 10 && phase !== 11 && (
                 <button
                   className="button button-ghost"
                   disabled={saving}
@@ -1469,12 +1479,12 @@ export default function CampaignManager({
                   Pomiń do podsumowania
                 </button>
               )}
-              {phase < 11 ? (
+              {phase !== 11 ? (
                 <button className="button" disabled={saving} onClick={next}>
                   {phase === 0
                     ? "Rozpocznij sekwencję po potyczce"
                     : pendingAction(phase, battle, post, campaignNotes, army)
-                        ?.label || `Dalej: ${STEPS[phase + 1]}`}
+                        ?.label || `Dalej: ${STEPS[nextStage(phase)]}`}
                 </button>
               ) : (
                 <button className="button" disabled={saving} onClick={finish}>

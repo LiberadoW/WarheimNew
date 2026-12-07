@@ -1,6 +1,6 @@
 import React,{useState} from "react";
 import {render,screen,fireEvent,within} from "@testing-library/react";
-import Recruitment from "./Recruitment";
+import Recruitment, { MercenaryRecruitment } from "./Recruitment";
 import { cyrkowcy } from "../Data.js/Armies/Cyrkowcy";
 import { mercenariesList } from "../Data.js/Mercenaries";
 import * as R from "./rules";
@@ -11,11 +11,15 @@ function setup(extra = {}){
  const state={};
  function Harness(){const [post,setPost]=useState(()=>({...R.beginPostBattle(R.newBattle([]),[],{skarbiec:1000},army).post,
    availability:[{id:"recruit-token",name:"Wynik testowy",dice:[6,6],total:12,locked:true,used:false}], ...extra}));state.post=post;
- return <Recruitment army={army} post={post} update={fn=>setPost(old=>{const p=R.clone(old);fn(p);return p;})}/>;}
+ const update=fn=>setPost(old=>{const p=R.clone(old);fn(p);return p;});
+ return <>
+   <Recruitment army={army} post={post} update={update} />
+   <MercenaryRecruitment army={army} post={post} update={update} />
+ </>;}
  render(<Harness/>);return state;
 }
 const change=(scope,label,value)=>fireEvent.change(scope.getByLabelText(label),{target:{value}});
-test("warband and mercenary recruitment have separate, simultaneously visible selectors",()=>{
+test("the two recruitment forms offer only their own model profiles",()=>{
  setup();const band=screen.getByRole("region",{name:"Rekrutacja modeli bandy"});
  const merc=screen.getByRole("region",{name:"Rekrutacja Najemnych Ostrzy"});
  const b=within(band).getByLabelText("Model bandy"),m=within(merc).getByLabelText("Najemne Ostrze");

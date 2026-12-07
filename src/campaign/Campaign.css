@@ -351,7 +351,7 @@
 .campaign-step-picker > span::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
 .campaign .campaign-step-picker select { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
 .campaign-step-picker:focus-within > span { box-shadow: 0 0 0 3px var(--focus); }
-.campaign .campaign-progress { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; height: auto; margin: 12px 0 10px; background: none; }
+.campaign .campaign-progress { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; height: auto; margin: 12px 0 10px; background: none; }
 .campaign-progress > span { height: 4px; border-radius: 2px; background: var(--surface-3); }
 .campaign-progress > span.done { background: var(--accent); opacity: .45; }
 .campaign-progress > span.current { background: var(--accent); }
