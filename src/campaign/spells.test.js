@@ -231,7 +231,11 @@ test("a resolved advance can be undone and chosen again", () => {
   fireEvent.click(screen.getByRole("button", { name: "Cofnij i wybierz inaczej" }));
   expect(post.advances[0].resolved).toBe(false);
   expect(post.units[0].spellMastery).toBeUndefined();
-  expect(screen.getByLabelText("Umiejętność")).toBeTruthy();
+  // Both rolls are offered again, not only the one picked before.
+  expect(post.advances[0].selectedRoll).toBeUndefined();
+  expect(screen.getAllByRole("button", { name: /^Wybierz \d+/ })).toHaveLength(2);
+  fireEvent.click(screen.getAllByRole("button", { name: /^Wybierz \d+/ })[1]);
+  expect(post.advances[0].selectedRoll).toBe(1);
 });
 
 test("Mag Dao: a new spell from Yin or Yang, K6 read from the brackets", () => {

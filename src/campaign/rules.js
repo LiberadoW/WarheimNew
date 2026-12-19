@@ -839,7 +839,8 @@ export const undoAdvance = (post, advanceId) => {
   });
   log(post, "advance", `${label(u)}: cofnięto rozwinięcie (${a.description}).`);
   a.resolved = false;
-  ["undo", "description", "mainSpell", "arcaneDice", "arcaneLore", "spellDice", "spellLore"].forEach((k) => delete a[k]);
+  // selectedRoll goes too, so the other Rozwój roll can be chosen again.
+  ["undo", "description", "selectedRoll", "mainSpell", "arcaneDice", "arcaneLore", "spellDice", "spellLore"].forEach((k) => delete a[k]);
 };
 export const applyInjury = (post, task, result, detail = {}) => {
   if (post.injuries[task.key])

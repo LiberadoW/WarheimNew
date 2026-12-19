@@ -36,3 +36,15 @@ test("an advance can be undone and chosen again", () => {
   expect(a).toMatchObject({ resolved: false, rolls: [{ dice: [3, 4] }] });
   expect(a.undo).toBeUndefined();
 });
+
+test("undoing an advance frees the roll choice so the other roll can be picked", () => {
+  const unit = { uniqueId: "h", unitName: "Herszt", type: "Bohater", rules: [], stats: { Początkowa: [4, 4, 4, 3, 3, 1, 4, 1, 8], Maksymalna: [5, 6, 6, 4, 4, 3, 6, 4, 9] } };
+  const post = { units: [unit], journal: [], advances: [{ id: "a", unitId: "h", resolved: false, rolls: [{ dice: [3, 4] }, { dice: [6, 6] }], selectedRoll: 0 }] };
+  const a = post.advances[0];
+  R.snapshotAdvance(a, unit);
+  R.addRule(unit, "Rezun");
+  a.resolved = true;
+  R.undoAdvance(post, "a");
+  expect(a.selectedRoll).toBeUndefined();
+  expect(a.rolls).toEqual([{ dice: [3, 4] }, { dice: [6, 6] }]);
+});
