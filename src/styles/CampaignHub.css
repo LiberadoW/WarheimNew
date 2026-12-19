@@ -1270,3 +1270,12 @@ details.hub-round > summary {
   font-weight: 600;
   color: var(--accent);
 }
+
+.hub-standings .hub-standings-name {
+  text-align: left;
+  font-family: inherit;
+}
+
+.hub-standings tr.is-me td {
+  background-color: var(--surface-alt, rgba(128, 128, 128, 0.12));
+}

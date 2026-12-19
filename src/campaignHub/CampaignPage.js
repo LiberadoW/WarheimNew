@@ -5,6 +5,7 @@ import useHidePrintSheet from "../Functions/useHidePrintSheet";
 import RosterView from "./RosterView";
 import RoundsSection from "./RoundsSection";
 import CampaignSettings from "./CampaignSettings";
+import StandingsSection from "./StandingsSection";
 import { countModels, nextRoundFor, plural } from "./roster";
 import {
   deleteCampaign,
@@ -328,6 +329,8 @@ export const CampaignView = ({ campaign, lists, games, savedLists, user, loadErr
         isOrganizer={isOrganizer}
         act={act}
       />
+
+      <StandingsSection members={campaign.members} games={games} names={names} userId={user.uid} />
 
       <section className="hub-card">
         <div className="hub-card-head">
