@@ -207,24 +207,11 @@ function UnitAdjustments({ post, update }) {
         className="button button-secondary"
         disabled={!note.trim()}
         onClick={() => {
-          update((p) => {
-            p.units = p.units.filter((u) => u.uniqueId !== id);
-            for (const a of p.advances.filter(
-              (a) => a.unitId === id && !a.resolved,
-            )) {
-              a.resolved = true;
-              a.description = "Postać opuściła kompanię";
-            }
-            R.log(
-              p,
-              "dismissal",
-              `${R.label(unit)} opuszcza kompanię z posiadanym ekwipunkiem. ${note}`,
-            );
-          });
+          update((p) => R.dismissUnit(p, id, note));
           setId(post.units.find((u) => u.uniqueId !== id)?.uniqueId || "");
         }}
       >
-        {count > 1 ? "Usuń całą grupę z kompanii (z ekwipunkiem)" : "Usuń postać z kompanii (z ekwipunkiem)"}
+        {count > 1 ? "Usuń całą grupę z kompanii (ekwipunek do skarbca)" : "Usuń postać z kompanii (ekwipunek do skarbca)"}
       </button>
       <label>
         Opuszczone kolejne potyczki{count > 1 ? ` (model #${m + 1})` : ""}

@@ -21,6 +21,7 @@ import { obligationText, purchaseObligations } from "./trading";
 import { merchantVisits } from "./merchant";
 import { PLAGUE_TEXT, applyPlague, failsToughness, plagueDeathsWithoutStash, plagueTasks, stashPlagueDeath, undoPlague } from "./plague";
 import UnitAdjustments from "./UnitAdjustments";
+import Dismissal from "./Dismissal";
 import AdvanceCard from "./Advancement";
 import InjuryCard from "./InjuryCard";
 import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
@@ -1343,6 +1344,7 @@ export default function CampaignManager({
                 <>
                   <ImmortalRecruits post={post} update={update} army={army} />
                   <Recruitment post={post} update={update} army={army} />
+                  <Dismissal post={post} update={update} />
                   {post.units.some((u) => R.isGroup(u) && R.groupSize(u) > 0) && (
                     <details className="campaign-card">
                       <summary>Podziel lub połącz grupy stronników</summary>

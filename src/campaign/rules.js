@@ -783,7 +783,7 @@ export const stripEquipment = (unit) => {
 // weapons, a lore of magic or the banner / musician role. Returns what was
 // stored, so a correction can take it back.
 const NOT_ITEMS = /^(broń naturalna|chorąży|sygnalista|dualizm)/i;
-export const storeDeadEquipment = (post, unit) => {
+export const storeDeadEquipment = (post, unit, sets = 1, reason = "ekwipunek poległego do skarbca") => {
   if (["Najemne Ostrze", "Postać Dramatu"].includes(unit.type)) return [];
   const stored = [];
   [
@@ -796,7 +796,7 @@ export const storeDeadEquipment = (post, unit) => {
     const metadata = (unit.campaignEquipment || []).find(
       (item) => normal(item.name) === normal(name),
     );
-    storeItem(post, name, 1, {
+    storeItem(post, name, sets, {
       ...(metadata?.catalogId ? { catalogId: metadata.catalogId } : {}),
       basePrice: metadata?.basePrice || unit.equipmentList?.[name]?.[0] || 0,
       ...(unit.craftedEquipment?.[name]
@@ -806,7 +806,7 @@ export const storeDeadEquipment = (post, unit) => {
     stored.push(name);
   });
   if (stored.length)
-    log(post, "inventory", `${label(unit)}: ekwipunek poległego do skarbca (${stored.join(", ")}).`);
+    log(post, "inventory", `${label(unit)}: ${reason} (${stored.join(", ")}).`);
   return stored;
 };
 // Taking back what storeDeadEquipment put in the stash (one of each).
@@ -1152,6 +1152,22 @@ export const removeGroupModel = (post, unitId, index, role = null) => {
   u.selectedNumber = n - 1;
   u.totalCost = groupTotalCost(u);
   return leaving;
+};
+// A hero or a whole henchmen group is released (the player may release any
+// model during the post-battle sequence, s. 408). The rulebook does not say
+// what happens to the gear, so it stays in the company stash: one set per
+// living model.
+export const dismissUnit = (post, unitId, note = "") => {
+  const u = post.units.find((x) => x.uniqueId === unitId);
+  if (!u) throw Error("Nie znaleziono postaci.");
+  const alive = Math.max(1, modelCount(u) - (u.campaignModelStatus || []).filter((s) => s?.dead).length);
+  storeDeadEquipment(post, u, alive, "ekwipunek zwolnionego do skarbca");
+  post.units = post.units.filter((x) => x.uniqueId !== unitId);
+  for (const a of post.advances.filter((a) => a.unitId === unitId && !a.resolved)) {
+    a.resolved = true;
+    a.description = "Postać opuściła kompanię";
+  }
+  log(post, "dismissal", `${label(u)} opuszcza kompanię, ekwipunek zostaje w skarbcu.${note ? ` ${note}` : ""}`);
 };
 export const splitGroup = (post, unitId, moved) => {
   injuriesSettled(post);
